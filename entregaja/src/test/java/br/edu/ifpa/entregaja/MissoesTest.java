@@ -39,7 +39,7 @@ class MissoesTest extends ApiBaseTest {
 
     // ---------------------------------------------------------------- Missão 1
 
-    @Disabled("Missão 1")
+    
     @Test
     void missao1_cancelarDevolveOsItensAoEstoque() throws Exception {
         int antes = estoqueDe("Coxinha");
@@ -53,7 +53,7 @@ class MissoesTest extends ApiBaseTest {
         assertThat(estoqueDe("Coxinha")).isEqualTo(antes);
     }
 
-    @Disabled("Missão 1")
+   
     @Test
     void missao1_naoCancelaDuasVezes() throws Exception {
         int antes = estoqueDe("Tucupi");
@@ -67,7 +67,7 @@ class MissoesTest extends ApiBaseTest {
         assertThat(estoqueDe("Tucupi")).isEqualTo(antes);
     }
 
-    @Disabled("Missão 1")
+  
     @Test
     void missao1_cancelarPedidoInexistenteResponde404() throws Exception {
         api.perform(post("/api/pedidos/9999/cancelamento"))

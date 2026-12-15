@@ -63,6 +63,11 @@ public class Pedido {
         return itens.stream().map(ItemPedido::getSubtotal).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
+    public void cancelar() { 
+        if (status != StatusPedido.AGUARDANDO_PAGAMENTO && status != StatusPedido.PAGO) { 
+            throw new RegraDeNegocioException("Pedido " + status + " não pode mais ser cancelado."); } 
+            status = StatusPedido.CANCELADO; }
+
     public Long getId() {
         return id;
     }
