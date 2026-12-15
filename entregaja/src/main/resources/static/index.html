@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EntregaJá</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 Verdana, Geneva, sans-serif; color: #222; background: #f3f1ec; }
+  header { background: #2b2a28; color: #fff; padding: 10px 20px; display: flex; align-items: baseline; gap: 18px; }
+  header h1 { font: bold 20px Georgia, serif; margin: 0; }
+  header span { color: #d9a441; font-size: 13px; }
+  header a { color: #ccc; font-size: 13px; margin-left: auto; }
+  main { display: grid; grid-template-columns: 1fr 340px; gap: 18px; padding: 18px 20px; max-width: 1200px; margin: 0 auto; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  section { background: #fff; border: 1px solid #d6d2c8; padding: 14px 16px; margin-bottom: 18px; }
+  h2 { font: bold 16px Georgia, serif; margin: 0 0 10px; padding-bottom: 6px; border-bottom: 2px solid #d9a441; }
+  .filtros { display: flex; gap: 8px; margin-bottom: 10px; }
+  input, select, button { font: inherit; padding: 6px 8px; border: 1px solid #aaa; background: #fff; }
+  input[type=text] { flex: 1; min-width: 0; }
+  button { cursor: pointer; background: #ece8dd; }
+  button:hover { background: #ddd6c4; }
+  button.principal { background: #b97f12; border-color: #8f6109; color: #fff; }
+  button:disabled { color: #999; cursor: not-allowed; background: #f3f3f3; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-size: 12px; color: #666; border-bottom: 1px solid #ccc; padding: 4px 6px; }
+  td { padding: 6px; border-bottom: 1px solid #eee; vertical-align: top; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  .desc { color: #777; font-size: 12px; }
+  .zerado { color: #b00020; }
+  .campo { display: block; margin: 8px 0 2px; font-size: 12px; color: #555; }
+  .campo + input { width: 100%; }
+  .total { font-weight: bold; text-align: right; margin: 10px 0; }
+  .status { font-size: 11px; font-weight: bold; padding: 2px 6px; border: 1px solid #999; white-space: nowrap; }
+  .acoes button { font-size: 12px; padding: 3px 6px; margin: 2px 2px 0 0; }
+  #aviso { position: fixed; left: 20px; bottom: 20px; max-width: 520px; padding: 10px 14px; border: 1px solid #333;
+           background: #fffbe6; display: none; font-size: 14px; box-shadow: 3px 3px 0 #0002; }
+  #aviso.erro { background: #fde8e8; border-color: #b00020; }
+  #aviso b { display: block; font-size: 12px; color: #555; }
+</style>
+</head>
+<body>
+<header>
+  <h1>EntregaJá</h1>
+  <span>marketplace do bairro</span>
+  <a href="/swagger-ui.html" target="_blank">documentação da API</a>
+</header>
+
+<main>
+  <div>
+    <section>
+      <h2>Catálogo</h2>
+      <div class="filtros">
+        <input type="text" id="busca" placeholder="Buscar produto">
+        <select id="categoria"><option value="">Todas as categorias</option></select>
+      </div>
+      <table>
+        <thead><tr><th>Produto</th><th>Categoria</th><th class="num">Preço</th><th class="num">Estoque</th><th></th></tr></thead>
+        <tbody id="produtos"></tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Pedidos</h2>
+      <table>
+        <thead><tr><th>Nº</th><th>Cliente e itens</th><th class="num">Total</th><th>Situação</th><th>Ações</th></tr></thead>
+        <tbody id="pedidos"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <aside>
+    <section>
+      <h2>Carrinho</h2>
+      <table><tbody id="carrinho"></tbody></table>
+      <div class="total" id="total"></div>
+      <label class="campo" for="cliente">Nome do cliente</label>
+      <input type="text" id="cliente">
+      <label class="campo" for="endereco">Endereço de entrega</label>
+      <input type="text" id="endereco">
+      <p><button class="principal" id="fechar">Fechar pedido</button></p>
+    </section>
+  </aside>
+</main>
+
+<div id="aviso"></div>
+
+<script>
+// Camada de apresentação no navegador. Ela só conversa com o servidor pela API REST (fetch).
+const carrinho = new Map();   // produtoId -> { produto, quantidade }
+const reais = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const el = id => document.getElementById(id);
+
+function aviso(titulo, texto, erro) {
+  const a = el('aviso');
+  a.className = erro ? 'erro' : '';
+  a.innerHTML = '<b></b><span></span>';
+  a.firstChild.textContent = titulo;
+  a.lastChild.textContent = texto;
+  a.style.display = 'block';
+  clearTimeout(aviso.t);
+  aviso.t = setTimeout(() => a.style.display = 'none', 7000);
+}
+
+async function chamar(metodo, url, corpo, cabecalhos) {
+  const resposta = await fetch(url, {
+    method: metodo,
+    headers: Object.assign({ 'Content-Type': 'application/json' }, cabecalhos || {}),
+    body: corpo ? JSON.stringify(corpo) : undefined
+  });
+  const dados = await resposta.json().catch(() => ({}));
+  if (!resposta.ok) {
+    let texto = dados.detail || 'Erro inesperado.';
+    if (dados.campos) texto += ' ' + Object.values(dados.campos).join(' ');
+    aviso('HTTP ' + resposta.status + ' em ' + metodo + ' ' + url, texto, true);
+    throw new Error(texto);
+  }
+  return dados;
+}
+
+async function carregarProdutos() {
+  const params = new URLSearchParams();
+  if (el('busca').value) params.set('busca', el('busca').value);
+  if (el('categoria').value) params.set('categoriaId', el('categoria').value);
+  const lista = await chamar('GET', '/api/produtos?' + params);
+  const corpo = el('produtos');
+  corpo.innerHTML = '';
+  for (const p of lista) {
+    const tr = corpo.insertRow();
+    const nome = tr.insertCell();
+    nome.textContent = p.nome;
+    const d = document.createElement('div'); d.className = 'desc'; d.textContent = p.descricao; nome.appendChild(d);
+    tr.insertCell().textContent = p.categoria;
+    const preco = tr.insertCell(); preco.className = 'num'; preco.textContent = reais(p.preco);
+    const est = tr.insertCell(); est.className = 'num' + (p.estoque === 0 ? ' zerado' : ''); est.textContent = p.estoque;
+    const b = document.createElement('button');
+    b.textContent = 'Adicionar';
+    b.onclick = () => { const item = carrinho.get(p.id) || { produto: p, quantidade: 0 }; item.quantidade++; carrinho.set(p.id, item); desenharCarrinho(); };
+    tr.insertCell().appendChild(b);
+  }
+}
+
+function desenharCarrinho() {
+  const corpo = el('carrinho');
+  corpo.innerHTML = '';
+  let total = 0;
+  for (const [id, item] of carrinho) {
+    const tr = corpo.insertRow();
+    tr.insertCell().textContent = item.quantidade + ' x ' + item.produto.nome;
+    const sub = tr.insertCell(); sub.className = 'num'; sub.textContent = reais(item.produto.preco * item.quantidade);
+    const b = document.createElement('button'); b.textContent = 'tirar';
+    b.onclick = () => { carrinho.delete(id); desenharCarrinho(); };
+    tr.insertCell().appendChild(b);
+    total += item.produto.preco * item.quantidade;
+  }
+  if (carrinho.size === 0) corpo.insertRow().insertCell().textContent = 'Nenhum item.';
+  el('total').textContent = 'Total: ' + reais(total);
+}
+
+async function fecharPedido() {
+  const pedido = {
+    clienteNome: el('cliente').value,
+    enderecoEntrega: el('endereco').value,
+    itens: [...carrinho].map(([id, item]) => ({ produtoId: id, quantidade: item.quantidade }))
+  };
+  const criado = await chamar('POST', '/api/pedidos', pedido);
+  aviso('HTTP 201', 'Pedido nº ' + criado.id + ' registrado.');
+  carrinho.clear();
+  desenharCarrinho(); carregarProdutos(); carregarPedidos();
+}
+
+const PROXIMO = { PAGO: 'EM_PREPARO', EM_PREPARO: 'EM_ROTA', EM_ROTA: 'ENTREGUE' };
+
+async function carregarPedidos() {
+  const lista = await chamar('GET', '/api/pedidos');
+  const corpo = el('pedidos');
+  corpo.innerHTML = '';
+  if (lista.length === 0) { const c = corpo.insertRow().insertCell(); c.colSpan = 5; c.textContent = 'Nenhum pedido ainda.'; }
+  for (const p of lista) {
+    const tr = corpo.insertRow();
+    tr.insertCell().textContent = p.id;
+    const quem = tr.insertCell();
+    quem.textContent = p.clienteNome;
+    const d = document.createElement('div'); d.className = 'desc';
+    d.textContent = p.itens.map(i => i.quantidade + ' x ' + i.nomeProduto).join(', ');
+    quem.appendChild(d);
+    const total = tr.insertCell(); total.className = 'num'; total.textContent = reais(p.total);
+    const st = document.createElement('span'); st.className = 'status'; st.textContent = p.status.replaceAll('_', ' ');
+    tr.insertCell().appendChild(st);
+    const acoes = tr.insertCell(); acoes.className = 'acoes';
+    const botao = (texto, acao) => {
+      const b = document.createElement('button'); b.textContent = texto;
+      b.onclick = async () => { try { await acao(); } catch (e) {} carregarPedidos(); carregarProdutos(); };
+      acoes.appendChild(b);
+    };
+    if (p.status === 'AGUARDANDO_PAGAMENTO') {
+      // a chave de idempotência é gerada uma vez por tentativa de pagamento
+      botao('Pagar (PIX)', () => chamar('POST', '/api/pedidos/' + p.id + '/pagamento', { forma: 'PIX' },
+        { 'Idempotency-Key': crypto.randomUUID() }));
+    }
+    if (PROXIMO[p.status]) {
+      botao('Avançar entrega', () => chamar('PATCH', '/api/pedidos/' + p.id + '/status', { status: PROXIMO[p.status] }));
+    }
+    if (p.status !== 'CANCELADO' && p.status !== 'ENTREGUE') {
+      botao('Cancelar', () => chamar('POST', '/api/pedidos/' + p.id + '/cancelamento'));
+    }
+  }
+}
+
+async function iniciar() {
+  const categorias = await chamar('GET', '/api/categorias');
+  for (const c of categorias) el('categoria').add(new Option(c.nome, c.id));
+  el('busca').oninput = carregarProdutos;
+  el('categoria').onchange = carregarProdutos;
+  el('fechar').onclick = () => fecharPedido().catch(() => {});
+  desenharCarrinho(); carregarProdutos(); carregarPedidos();
+}
+iniciar();
+</script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+### Requisicoes prontas para testar a API.
+### IntelliJ: clique na seta verde ao lado de cada uma.
+### VS Code: instale a extensao "REST Client" e clique em "Send Request".
+### Tambem da para usar o Swagger em http://localhost:8080/swagger-ui.html
+
+@base = http://localhost:8080
+
+### Catalogo completo
+GET {{base}}/api/produtos
+
+### Busca por nome
+GET {{base}}/api/produtos?busca=tapioca
+
+### Categorias
+GET {{base}}/api/categorias
+
+### Produto que nao existe (esperado: 404)
+GET {{base}}/api/produtos/9999
+
+### Fechar um pedido (esperado: 201)
+POST {{base}}/api/pedidos
+Content-Type: application/json
+
+{
+  "clienteNome": "Maria Souza",
+  "enderecoEntrega": "Tv. Mauriti, 100 - Pedreira",
+  "itens": [
+    { "produtoId": 6, "quantidade": 1 },
+    { "produtoId": 7, "quantidade": 2 }
+  ]
+}
+
+### Pedido com dados faltando (esperado: 400)
+POST {{base}}/api/pedidos
+Content-Type: application/json
+
+{ "clienteNome": "", "enderecoEntrega": "", "itens": [] }
+
+### Pedido de produto sem estoque - Dipirona (esperado: 422)
+POST {{base}}/api/pedidos
+Content-Type: application/json
+
+{
+  "clienteNome": "Maria Souza",
+  "enderecoEntrega": "Tv. Mauriti, 100 - Pedreira",
+  "itens": [ { "produtoId": 13, "quantidade": 1 } ]
+}
+
+### Listar pedidos
+GET {{base}}/api/pedidos
+
+### Consultar o pedido 1
+GET {{base}}/api/pedidos/1
+
+### MISSAO 1 - cancelar o pedido 1 (hoje: 501; depois da missao: 200)
+POST {{base}}/api/pedidos/1/cancelamento
+
+### MISSAO 2 - pagar o pedido 1 (hoje: 501; depois da missao: 200)
+### Executem duas vezes com a mesma chave: a segunda nao pode cobrar de novo.
+POST {{base}}/api/pedidos/1/pagamento
+Content-Type: application/json
+Idempotency-Key: tentativa-001
+
+{ "forma": "PIX" }
+
+### MISSAO 3 - avancar a entrega do pedido 1 (hoje: 501; depois da missao: 200)
+PATCH {{base}}/api/pedidos/1/status
+Content-Type: application/json
+
+{ "status": "EM_PREPARO" }
