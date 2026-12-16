@@ -67,7 +67,17 @@ public class Pedido {
         if (status != StatusPedido.AGUARDANDO_PAGAMENTO && status != StatusPedido.PAGO) { 
             throw new RegraDeNegocioException("Pedido " + status + " não pode mais ser cancelado."); } 
             status = StatusPedido.CANCELADO; }
+    
+    public void registrarPagamento(String chave, String forma) {
+         if (status != StatusPedido.AGUARDANDO_PAGAMENTO) {
+            throw new RegraDeNegocioException(
+               "Pedido " + status + " não pode receber pagamento.");
+    }
 
+    chavePagamento = chave;
+    formaPagamento = forma;
+    status = StatusPedido.PAGO;
+}
     public Long getId() {
         return id;
     }
@@ -100,3 +110,4 @@ public class Pedido {
         return Collections.unmodifiableList(itens);
     }
 }
+
