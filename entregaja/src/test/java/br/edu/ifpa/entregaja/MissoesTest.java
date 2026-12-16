@@ -137,7 +137,7 @@ class MissoesTest extends ApiBaseTest {
     // ---------------------------------------------------------------- Missão 3
     // (depende da missão 2, porque o pedido precisa estar pago para entrar em preparo)
 
-    @Disabled("Missão 3")
+   
     @Test
     void missao3_entregaSegueAOrdemAteEntregue() throws Exception {
         long pedido = criarPedido("Goma", 1);
@@ -150,7 +150,7 @@ class MissoesTest extends ApiBaseTest {
                 .andExpect(jsonPath("$.status").value("ENTREGUE"));
     }
 
-    @Disabled("Missão 3")
+    
     @Test
     void missao3_naoPulaEtapa() throws Exception {
         long pedido = criarPedido("Goma", 1);
@@ -160,7 +160,7 @@ class MissoesTest extends ApiBaseTest {
                 .andExpect(status().isUnprocessableEntity());
     }
 
-    @Disabled("Missão 3")
+    
     @Test
     void missao3_pedidoNaoPagoNaoEntraEmPreparo() throws Exception {
         long pedido = criarPedido("Goma", 1);
@@ -169,7 +169,7 @@ class MissoesTest extends ApiBaseTest {
                 .andExpect(status().isUnprocessableEntity());
     }
 
-    @Disabled("Missão 3")
+    
     @Test
     void missao3_statusQueNaoExisteResponde400() throws Exception {
         long pedido = criarPedido("Goma", 1);
@@ -178,8 +178,7 @@ class MissoesTest extends ApiBaseTest {
                 .andExpect(status().isBadRequest());
     }
 
-    @Disabled("Missão 3")
-    @Test
+        @Test
     void missao3_pedidoEmRotaNaoPodeSerCancelado() throws Exception {
         long pedido = criarPedido("Goma", 1);
         pagar(pedido, "chave-g-1", "PIX").andExpect(status().isOk());

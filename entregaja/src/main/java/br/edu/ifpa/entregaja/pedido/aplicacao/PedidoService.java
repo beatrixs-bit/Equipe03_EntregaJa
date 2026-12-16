@@ -101,7 +101,7 @@ public class PedidoService {
     @Transactional
     public PedidoDTO mudarStatus(Long id, StatusPedido novo) {
         Pedido pedido = pedidoOuErro(id);
-        //pedido.avancarPara(novo);
+        pedido.avancarPara(novo);
         return PedidoDTO.de(pedido);
     }
 

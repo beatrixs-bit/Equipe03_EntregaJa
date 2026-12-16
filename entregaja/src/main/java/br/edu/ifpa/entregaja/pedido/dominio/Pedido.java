@@ -17,7 +17,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 
 /**
- * As regras do pedido ficam aqui, na camada de dominio, e não no controller nem no serviço.
+ * As regras do pedido ficam aqui, na camada de dominio, e não no controller nem
+ * no serviço.
  * E nesta classe que entram as regras das missões 1, 2 e 3 (veja MISSOES.md).
  */
 @Entity
@@ -37,7 +38,10 @@ public class Pedido {
 
     private String formaPagamento;
 
-    /** Chave enviada pelo cliente no pagamento. Serve para não cobrar duas vezes (missão 2). */
+    /**
+     * Chave enviada pelo cliente no pagamento. Serve para não cobrar duas vezes
+     * (missão 2).
+     */
     private String chavePagamento;
 
     @ElementCollection(fetch = FetchType.EAGER)
@@ -63,21 +67,35 @@ public class Pedido {
         return itens.stream().map(ItemPedido::getSubtotal).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    public void cancelar() { 
-        if (status != StatusPedido.AGUARDANDO_PAGAMENTO && status != StatusPedido.PAGO) { 
-            throw new RegraDeNegocioException("Pedido " + status + " não pode mais ser cancelado."); } 
-            status = StatusPedido.CANCELADO; }
-    
     public void registrarPagamento(String chave, String forma) {
-         if (status != StatusPedido.AGUARDANDO_PAGAMENTO) {
-            throw new RegraDeNegocioException(
-               "Pedido " + status + " não pode receber pagamento.");
+        if (status != StatusPedido.AGUARDANDO_PAGAMENTO) {
+            throw new RegraDeNegocioException("Pedido " + status + " não pode ser pago.");
+        }
+        this.chavePagamento = chave;
+        this.formaPagamento = forma;
+        this.status = StatusPedido.PAGO;
     }
 
-    chavePagamento = chave;
-    formaPagamento = forma;
-    status = StatusPedido.PAGO;
-}
+    public void avancarPara(StatusPedido novo) {
+        boolean transicaoValida = (status == StatusPedido.PAGO && novo == StatusPedido.EM_PREPARO)
+                || (status == StatusPedido.EM_PREPARO && novo == StatusPedido.EM_ROTA)
+                || (status == StatusPedido.EM_ROTA && novo == StatusPedido.ENTREGUE);
+
+        if (!transicaoValida) {
+            throw new RegraDeNegocioException(
+                    "Não é permitido avançar de " + status + " para " + novo + ".");
+        }
+
+        status = novo;
+    }
+
+    public void cancelar() {
+        if (status != StatusPedido.AGUARDANDO_PAGAMENTO && status != StatusPedido.PAGO) {
+            throw new RegraDeNegocioException("Pedido " + status + " não pode mais ser cancelado.");
+        }
+        status = StatusPedido.CANCELADO;
+    }
+
     public Long getId() {
         return id;
     }
@@ -110,4 +128,3 @@ public class Pedido {
         return Collections.unmodifiableList(itens);
     }
 }
-
