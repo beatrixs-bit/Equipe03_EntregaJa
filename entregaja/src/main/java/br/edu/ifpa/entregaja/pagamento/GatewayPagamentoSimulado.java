@@ -6,6 +6,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.springframework.stereotype.Component;
+import org.springframework.context.annotation.Profile;
 
 /**
  * Faz de conta que e a operadora de pagamento.
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Component;
  * que a mesma compra não foi cobrada duas vezes.
  */
 @Component
+@Profile("!servicos")
 public class GatewayPagamentoSimulado implements GatewayPagamento {
 
     private static final Set<String> FORMAS_ACEITAS = Set.of("PIX", "CARTAO");
